@@ -1,0 +1,581 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Sebaran Petani & Lahan Pertanian Pulau Jawa 2024</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f4f6f8;
+            color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background: #144d7e;
+            color: #fff;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        header small {
+            display: block;
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 3px;
+        }
+
+        .controls-top {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 6px 14px;
+            border-radius: 6px;
+        }
+
+        .controls-top label {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .controls-top select {
+            padding: 6px 10px;
+            border-radius: 4px;
+            border: none;
+            background: #fff;
+            color: #144d7e;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            outline: none;
+        }
+
+        #map-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Leaflet Custom Info Card (Top-Right di bawah layer basemap) */
+        .info-card {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(4px);
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.25);
+            width: 295px;
+            font-size: 13px;
+            border-left: 5px solid #144d7e;
+            margin-top: 10px !important;
+            display: none; /* Tersembunyi saat belum ada provinsi yang di-hover */
+        }
+
+        .info-card h3 {
+            margin: 0 0 6px 0;
+            color: #144d7e;
+            font-size: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info-card h3 .kode-badge {
+            background: #144d7e;
+            color: #fff;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .info-card table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+        }
+
+        .info-card td {
+            padding: 3px 0;
+            vertical-align: top;
+        }
+
+        .info-card td.label {
+            color: #666;
+            width: 58%;
+        }
+
+        .info-card td.val {
+            text-align: right;
+            font-weight: 600;
+            color: #222;
+        }
+
+        /* Floating Navigation Pills */
+        .nav-pills {
+            position: absolute;
+            bottom: 25px;
+            left: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+        }
+
+        .nav-pills button {
+            background: #eef3f8;
+            border: 1px solid #c9d8e7;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #144d7e;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .nav-pills button:hover {
+            background: #144d7e;
+            color: #fff;
+        }
+
+        /* Legend Control */
+        .legend {
+            background: rgba(255, 255, 255, 0.92);
+            padding: 10px 14px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            font-size: 12px;
+            line-height: 1.5;
+            color: #333;
+            max-width: 240px;
+        }
+
+        .legend strong {
+            display: block;
+            margin-bottom: 6px;
+            color: #144d7e;
+            font-size: 13px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .legend-color {
+            width: 18px;
+            height: 14px;
+            margin-right: 8px;
+            border-radius: 2px;
+            opacity: 0.85;
+            border: 1px solid rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+
+        /* Responsive */
+        @media (max-width: 800px) {
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            .info-card {
+                width: 260px;
+                font-size: 11px;
+            }
+            .nav-pills {
+                bottom: 10px;
+                left: 10px;
+            }
+        }
+    </style>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Peta Sebaran Petani dan Lahan Pertanian di Pulau Jawa Tahun 2024</h1>
+            <small>Data Non-Spasial BPS (Sensus Pertanian 2023 & BPS 2024) diintegrasikan dengan GeoJSON Polygon</small>
+        </div>
+        <div class="controls-top">
+            <label for="metric-select">Warna menurut:</label>
+            <select id="metric-select">
+                <option value="kepadatan_penduduk" selected>Kepadatan Penduduk (jiwa/km²)</option>
+                <option value="jumlah_petani">Jumlah Petani (unit, ST2023)</option>
+                <option value="luas_lahan">Luas Lahan Pertanian/Panen (ha)</option>
+                <option value="luas_wilayah">Luas Wilayah (km²)</option>
+                <option value="populasi">Populasi (jiwa)</option>
+                <option value="rasio_petani_lahan">Rasio Petani per Lahan (petani/ha)</option>
+            </select>
+        </div>
+    </header>
+
+    <div id="map-container">
+        <div id="map"></div>
+
+        <!-- Navigation Buttons -->
+        <div class="nav-pills">
+            <span style="font-size:12px;font-weight:600;align-self:center;color:#555;">Fokus:</span>
+            <button onclick="resetZoom()">Pulau Jawa</button>
+            <button onclick="zoomToProv('31')">DKI Jakarta</button>
+            <button onclick="zoomToProv('32')">Jawa Barat</button>
+            <button onclick="zoomToProv('33')">Jawa Tengah</button>
+            <button onclick="zoomToProv('34')">DI Yogyakarta</button>
+            <button onclick="zoomToProv('35')">Jawa Timur</button>
+            <button onclick="zoomToProv('36')">Banten</button>
+        </div>
+    </div>
+
+    <script>
+        // Paths to static JSON
+        const URL_DATA_PETANI = "{% static 'json/petani_jawa.json' %}";
+        const PROVINCE_CODES = ["31", "32", "33", "34", "35", "36"];
+        const GEOJSON_BASE_URL = "{% static 'json/' %}";
+
+        // Global states
+        let dataPetaniMap = {}; // Key: "31", "32", etc.
+        let geojsonLayers = {}; // Key: "31", etc.
+        let allLayersGroup = L.featureGroup();
+        let currentMetric = "kepadatan_penduduk";
+
+        // Metric configurations: thresholds, labels, and color palettes
+        const METRICS = {
+            "kepadatan_penduduk": {
+                label: "Kepadatan Penduduk (jiwa/km²)",
+                unit: "jiwa/km²",
+                grades: [1000, 1150, 1340, 5000],
+                colors: ["#fed976", "#feb24c", "#fd8d3c", "#f03b20", "#bd0026"],
+                labels: ["< 1.000 (jarang)", "1.000 - 1.150", "1.150 - 1.340", "1.340 - 5.000", "> 5.000 (sangat padat)"]
+            },
+            "jumlah_petani": {
+                label: "Jumlah Petani (unit)",
+                unit: "unit",
+                grades: [400000, 1100000, 3400000, 4500000],
+                colors: ["#bae4b3", "#74c476", "#31a354", "#006d2c", "#00441b"],
+                labels: ["10.000 - 400.000", "400.000 - 1.100.000", "1.100.000 - 3.400.000", "3.400.000 - 4.500.000", "> 4.500.000 unit"]
+            },
+            "luas_lahan": {
+                label: "Luas Lahan Pertanian (ha)",
+                unit: "ha",
+                grades: [90000, 250000, 1000000, 1500000],
+                colors: ["#bdc9e1", "#74a9cf", "#2b8cbe", "#045a8d", "#023858"],
+                labels: ["< 90.000 ha", "90.000 - 250.000 ha", "250.000 - 1.000.000 ha", "1.000.000 - 1.500.000 ha", "> 1.500.000 ha"]
+            },
+            "luas_wilayah": {
+                label: "Luas Wilayah (km²)",
+                unit: "km²",
+                grades: [1000, 10000, 30000, 40000],
+                colors: ["#edf8fb", "#b2e2e2", "#66c2a4", "#2ca25f", "#006d2c"],
+                labels: ["< 1.000 km²", "1.000 - 10.000 km²", "10.000 - 30.000 km²", "30.000 - 40.000 km²", "> 40.000 km²"]
+            },
+            "populasi": {
+                label: "Populasi (jiwa)",
+                unit: "jiwa",
+                grades: [5000000, 15000000, 35000000, 45000000],
+                colors: ["#f2f0f7", "#cbc9e2", "#9e9ac8", "#756bb1", "#54278f"],
+                labels: ["< 5 jt jiwa", "5 jt - 15 jt", "15 jt - 35 jt", "35 jt - 45 jt", "> 45 jt jiwa"]
+            },
+            "rasio_petani_lahan": {
+                label: "Rasio Petani per Lahan (petani/ha)",
+                unit: "petani/ha",
+                grades: [2.5, 3.0, 4.0, 10.0],
+                colors: ["#ffffcc", "#c2e699", "#78c679", "#31a354", "#006837"],
+                labels: ["< 2.5", "2.5 - 3.0", "3.0 - 4.0", "4.0 - 10.0", "> 10 (intensif)"]
+            }
+        };
+
+        function getColor(val, metricKey) {
+            const m = METRICS[metricKey];
+            if (val === undefined || val === null || isNaN(val)) return "#ccc";
+            const grades = m.grades;
+            const colors = m.colors;
+            if (val > grades[3]) return colors[4];
+            if (val > grades[2]) return colors[3];
+            if (val > grades[1]) return colors[2];
+            if (val > grades[0]) return colors[1];
+            return colors[0];
+        }
+
+        // 1. Initialize Map
+        const map = L.map("map", {
+            center: [-7.3, 110.0],
+            zoom: 7,
+            minZoom: 6
+        });
+
+        // Basemaps
+        const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        const satelit = L.tileLayer(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            { maxZoom: 19, attribution: "Tiles &copy; Esri" }
+        );
+
+        allLayersGroup.addTo(map);
+
+        L.control.layers(
+            { "OpenStreetMap": osm, "Citra Satelit": satelit },
+            { "Polygon Provinsi Jawa": allLayersGroup }
+        ).addTo(map);
+
+        L.control.scale({ imperial: false }).addTo(map);
+
+        // 2. Legend Control
+        const legendControl = L.control({ position: "bottomright" });
+        legendControl.onAdd = function () {
+            const div = L.DomUtil.create("div", "legend");
+            return div;
+        };
+        legendControl.addTo(map);
+
+        function updateLegend() {
+            const m = METRICS[currentMetric];
+            const div = document.querySelector(".legend");
+            if (!div) return;
+
+            let html = `<strong>${m.label}</strong>`;
+            for (let i = 0; i < m.colors.length; i++) {
+                html += `
+                    <div class="legend-item">
+                        <span class="legend-color" style="background:${m.colors[i]};"></span>
+                        <span>${m.labels[i]}</span>
+                    </div>
+                `;
+            }
+            div.innerHTML = html;
+        }
+
+        // 3. Info Control (Ditambahkan ke kontrol resmi Leaflet di top-right, di bawah layer basemap)
+        const infoControl = L.control({ position: "topright" });
+        infoControl.onAdd = function () {
+            const div = L.DomUtil.create("div", "info-card");
+            div.id = "info-box";
+            return div;
+        };
+        infoControl.addTo(map);
+
+        function updateInfoCard(kode) {
+            const box = document.getElementById("info-box");
+            if (!box) return;
+
+            if (!kode || !dataPetaniMap[kode]) {
+                box.style.display = "none";
+                box.innerHTML = "";
+                return;
+            }
+
+            const d = dataPetaniMap[kode];
+            box.style.display = "block";
+            box.innerHTML = `
+                <h3>
+                    ${d.nama}
+                    <span class="kode-badge">Kode ${d.kode}</span>
+                </h3>
+                <table>
+                    <tr><td class="label">Tahun Data</td><td class="val">${d.tahun}</td></tr>
+                    <tr><td class="label">Luas Wilayah</td><td class="val">${d.luas_wilayah_fmt} km²</td></tr>
+                    <tr><td class="label">Populasi</td><td class="val">${d.populasi_fmt} jiwa</td></tr>
+                    <tr><td class="label">Kepadatan Penduduk</td><td class="val">${d.kepadatan_penduduk.toLocaleString('id-ID')} jiwa/km²</td></tr>
+                    <tr><td class="label">Jumlah Petani (ST2023)</td><td class="val">${d.jumlah_petani_fmt} unit</td></tr>
+                    <tr><td class="label">Luas Lahan / Panen</td><td class="val">${d.luas_lahan_fmt} ha</td></tr>
+                    <tr><td class="label">Petani per km²</td><td class="val">${d.petani_per_km2.toLocaleString('id-ID')} unit/km²</td></tr>
+                    <tr><td class="label">Rasio Petani / Lahan</td><td class="val">${d.rasio_petani_lahan.toLocaleString('id-ID')} petani/ha</td></tr>
+                </table>
+            `;
+        }
+
+        // 4. Style & Events for GeoJSON
+        function styleFeature(kode) {
+            const data = dataPetaniMap[kode];
+            const val = data ? data[currentMetric] : 0;
+            return {
+                fillColor: getColor(val, currentMetric),
+                weight: 1.5,
+                opacity: 1,
+                color: "#333",
+                dashArray: "",
+                fillOpacity: 0.75
+            };
+        }
+
+        function refreshStyles() {
+            PROVINCE_CODES.forEach((kode) => {
+                const layer = geojsonLayers[kode];
+                if (layer) {
+                    layer.setStyle(styleFeature(kode));
+                }
+            });
+            updateLegend();
+        }
+
+        let selectedKode = null; // Menyimpan kode provinsi yang sedang aktif/diklik
+
+        function highlightProvince(kode) {
+            const layer = geojsonLayers[kode];
+            if (layer) {
+                layer.setStyle({
+                    weight: 3.5,
+                    color: "#144d7e",
+                    dashArray: "",
+                    fillOpacity: 0.9
+                });
+                layer.bringToFront();
+            }
+            updateInfoCard(kode);
+        }
+
+        function resetProvince(kode) {
+            if (selectedKode === kode) return; // Pertahankan jika sedang dipilih
+            const layer = geojsonLayers[kode];
+            if (layer) {
+                layer.setStyle(styleFeature(kode));
+            }
+            if (selectedKode) {
+                updateInfoCard(selectedKode);
+            } else {
+                updateInfoCard(null);
+            }
+        }
+
+        function onFeatureClick(e, kode) {
+            if (selectedKode && selectedKode !== kode) {
+                const prev = selectedKode;
+                selectedKode = null;
+                resetProvince(prev);
+            }
+            selectedKode = kode;
+            highlightProvince(kode);
+
+            const layer = geojsonLayers[kode];
+            if (layer) {
+                map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+            }
+        }
+
+        // Klik pada area kosong peta untuk mereset pilihan
+        map.on("click", function () {
+            if (selectedKode) {
+                const prev = selectedKode;
+                selectedKode = null;
+                resetProvince(prev);
+                updateInfoCard(null);
+            }
+        });
+
+        // 5. Load Data
+        async function loadAllData() {
+            try {
+                // A. Load non-spatial JSON
+                const resNonSpatial = await fetch(URL_DATA_PETANI);
+                const petaniList = await resNonSpatial.json();
+                petaniList.forEach((row) => {
+                    dataPetaniMap[String(row.kode)] = row;
+                });
+
+                // B. Load GeoJSON files
+                for (const kode of PROVINCE_CODES) {
+                    const geoRes = await fetch(`${GEOJSON_BASE_URL}${kode}.geojson`);
+                    if (!geoRes.ok) continue;
+                    const geoData = await geoRes.json();
+
+                    const layer = L.geoJSON(geoData, {
+                        style: () => styleFeature(kode),
+                        onEachFeature: (feature, l) => {
+                            l.on({
+                                mouseover: () => highlightProvince(kode),
+                                mouseout: () => resetProvince(kode),
+                                click: (e) => {
+                                    L.DomEvent.stopPropagation(e);
+                                    onFeatureClick(e, kode);
+                                }
+                            });
+                        }
+                    });
+
+                    geojsonLayers[kode] = layer;
+                    allLayersGroup.addLayer(layer);
+                }
+
+                // Fit map to Pulau Jawa
+                map.fitBounds(allLayersGroup.getBounds(), { padding: [30, 30] });
+                updateLegend();
+            } catch (err) {
+                console.error("Gagal memuat data:", err);
+                alert("Terjadi kendala saat memuat data GeoJSON atau petani_jawa.json.");
+            }
+        }
+
+        // 6. Navigation Helpers
+        function zoomToProv(kode) {
+            if (selectedKode && selectedKode !== kode) {
+                const prev = selectedKode;
+                selectedKode = null;
+                resetProvince(prev);
+            }
+            selectedKode = kode;
+            highlightProvince(kode);
+
+            const layer = geojsonLayers[kode];
+            if (layer) {
+                map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+            }
+        }
+
+        function resetZoom() {
+            if (selectedKode) {
+                const prev = selectedKode;
+                selectedKode = null;
+                resetProvince(prev);
+            }
+            if (allLayersGroup.getLayers().length > 0) {
+                map.fitBounds(allLayersGroup.getBounds(), { padding: [30, 30] });
+            }
+            updateInfoCard(null);
+        }
+
+        // 7. Event Listener Dropdown
+        document.getElementById("metric-select").addEventListener("change", function(e) {
+            currentMetric = e.target.value;
+            refreshStyles();
+            if (selectedKode) {
+                highlightProvince(selectedKode);
+            }
+        });
+
+        // Start initialization
+        loadAllData();
+    </script>
+</body>
+</html>
