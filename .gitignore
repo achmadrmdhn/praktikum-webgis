@@ -11,3 +11,9 @@ __pycache__/
 .idea/
 *.swp
 *~
+
+# Virtualenv installed packages & scripts
+webgis/bin/django-admin
+webgis/bin/sqlformat
+webgis/lib/python3.11/site-packages/
+
